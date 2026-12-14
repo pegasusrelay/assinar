@@ -57,7 +57,7 @@ return `@echo off\r\nset "CLAUDE_CONFIG_DIR=${pasta}"\r\nset "CONTAS_AMBIENTE=co
 }
 return `#!/bin/sh\nexport CLAUDE_CONFIG_DIR=${q(pasta)}\nexport CONTAS_AMBIENTE=contas\ncommand -v claude >/dev/null 2>&1 || { echo ${q(falta)} >&2; exit 127; }\nexec claude "$@"\n`;
 }
-function dois(frase = 'c_configurado_dois') {
+function dois(frase = 'c_configurado_dois', teste = false) {
 const estado = garantirGateway(lerEstado());
 if (!estado || !estado.gatewayUrl) return 1;
 pastaDeEstado();
@@ -66,6 +66,7 @@ mkdirSync(pasta, { recursive: true, mode: 0o700 });
 chmodSync(pasta, 0o700);
 const settings = { env: { ANTHROPIC_BASE_URL: estado.gatewayUrl, CLAUDE_CODE_API_KEY_HELPER_TTL_MS: TTL, ...(cacheUmaHora() ? CACHE_1H : {}) }, apiKeyHelper: `node "${CHAVE}"` };
 settings.statusLine = { type: 'command', command: `node "${BARRA}"` };
+if (teste) { settings.model = 'sonnet'; settings.env.ANTHROPIC_DEFAULT_HAIKU_MODEL = 'claude-sonnet-5-5'; }
 gravarAtomico(join(pasta, 'settings.json'), JSON.stringify(settings, null, 2) + '\n');
 const caminho = caminhoDoAtalho();
 gravarAtomico(caminho, atalho(pasta), 0o755);
@@ -92,5 +93,5 @@ const jeito = process.argv[2];
 if (jeito === 'substituir') process.exitCode = substituir();
 else if (jeito === 'dois') process.exitCode = dois();
 else if (jeito === 'renovacao') process.exitCode = await renovacao();
-else if (jeito === 'teste') process.exitCode = dois('teste_configurado');
+else if (jeito === 'teste') process.exitCode = dois('teste_configurado', true);
 else process.exitCode = 1;
