@@ -100,7 +100,7 @@ escrever('');
 }
 function testar(sugestoes) {
 const r = rodar('teste.mjs');
-if (r.code !== 0) { relatar(r); return r.code; }
+if (r.code !== 0) { relatar(r); return undefined; }
 r.linhas.filter((l) => l !== texto('teste_configurado')).forEach(mostrar);
 telaFinal(ATALHO, sugestoes);
 return 0;
@@ -151,7 +151,7 @@ escrever('');
 escrever('  ' + fraco(semCodigo(teste.descricao)));
 const e = await escolher(t('ent_o_que'), [t('ent_op_assinar'), t('ent_op_testar')], t('ent_setas'));
 if (e === undefined) return 1;
-if (e === 1) return testar(Array.isArray(teste.sugestoes) ? teste.sugestoes.slice(0, 3) : []);
+if (e === 1) { const t = testar(Array.isArray(teste.sugestoes) ? teste.sugestoes.slice(0, 3) : []); if (t !== undefined) return t; }
 }
 return assinar(r.corpo.planos);
 }

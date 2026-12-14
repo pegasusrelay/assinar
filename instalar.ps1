@@ -25,7 +25,8 @@ try {
       $soma, $nome = $linha.Trim() -split '\s+'
       $zip = Join-Path $tmp $nome
       Invoke-WebRequest -UseBasicParsing ('https://nodejs.org/dist/latest-v22.x/' + $nome) -OutFile $zip
-      if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $soma) { throw 'O download do Node veio corrompido. Cole a linha de novo.' }
+      $conta = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([IO.File]::ReadAllBytes($zip))) -replace '-', ''
+      if ($conta -ne $soma) { throw 'O download do Node veio corrompido. Cole a linha de novo.' }
       Extrair $zip $tmp
       if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
       Move-Item (Join-Path $tmp ($nome -replace '\.zip$', '')) $dir
