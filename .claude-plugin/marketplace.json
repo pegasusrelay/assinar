@@ -1,0 +1,12 @@
+{
+  "name": "assinar",
+  "owner": {
+    "name": "assinar"
+  },
+  "plugins": [
+    {
+      "name": "assinar",
+      "source": "./assinar"
+    }
+  ]
+}
