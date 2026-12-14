@@ -1,68 +1,11 @@
 #!/usr/bin/env node
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { ATALHO, chamar, fraseDaFalha, lerEstado, pastaDeEstado, texto } from './lib.mjs';
 import { noTerminal, paginaDoPix } from './qr.mjs';
-import { abrir, caixa, encerrar, escolher, escrever, esperar, fraco, interativo, laranja, negrito, perguntar, semCodigo, verde, vermelho } from './tela.mjs';
-const script = (nome) => fileURLToPath(new URL(`./${nome}`, import.meta.url));
-const t = (id) => semCodigo(texto(id));
-const mostrar = (l) => escrever('  ' + semCodigo(l));
-const erro = (l) => escrever('  ' + vermelho(l));
-function rodar(nome, args = []) {
-const r = spawnSync(process.execPath, [script(nome), ...args], { encoding: 'utf8', env: process.env, stdio: ['ignore', 'pipe', 'pipe'] });
-const todas = `${r.stdout ?? ''}${r.stderr ?? ''}`.split(/\r?\n/).filter(Boolean);
-const p = todas.find((l) => l.startsWith('PROXIMO:'));
-return { code: r.status ?? 1, linhas: todas.filter((l) => !l.startsWith('PROXIMO:')), proximo: p ? p.slice('PROXIMO:'.length).trim() : undefined };
-}
-function relatar(r) {
-if (r.code === 0) { r.linhas.forEach(mostrar); return; }
-r.linhas.slice(0, -1).forEach(mostrar);
-if (r.linhas.length) erro(r.linhas.at(-1));
-}
-const argumentos = (proximo) => [...proximo.matchAll(/"([^"]*)"|(\S+)/g)].map((m) => m[1] ?? m[2]);
-const ehEmail = (r) => /^[^\s@"]+@[^\s@"]+\.[^\s@"]+$/.test(r ?? '');
-const emailEmUso = (r) => r.code !== 0 && /\(E-319\)$/.test(r.linhas.at(-1) ?? '');
-async function usarCadastro(email) {
-const c = rodar('conta.mjs', ['codigo', '--email', email, '--outro']);
-relatar(c);
-if (c.code !== 0 || !c.proximo) return false;
-const antes = lerEstado().chave;
-for (let tentativa = 0; tentativa < 3; tentativa++) {
-const numero = await perguntar(t('ent_codigo'));
-if (numero === undefined) return false;
-if (!/^\d{6}$/.test(numero)) continue;
-const f = rodar('conta.mjs', argumentos(c.proximo).map((a) => (a === '<codigo>' ? numero : a)));
-f.linhas.forEach(mostrar);
-if (f.code === 0 || lerEstado().chave !== antes) return true;
-}
-return false;
-}
-async function cadastrarEmail(proximo) {
-let pedido = proximo, anterior;
-for (let vez = 0; vez < 5; vez++) {
-const digitado = await perguntar(t('ent_email'));
-if (digitado === undefined) return false;
-if (!ehEmail(digitado)) continue;
-const args = argumentos(pedido).filter((a) => a !== '[--confirmado]').map((a) => (a === '<email>' ? digitado : a));
-if (digitado === anterior && pedido.includes('[--confirmado]')) args.push('--confirmado');
-anterior = digitado;
-const c = rodar('conta.mjs', args);
-relatar(c);
-if (c.code !== 0 || !c.proximo) { if (c.proximo) pedido = c.proximo; continue; }
-for (let tentativa = 0; tentativa < 3; tentativa++) {
-const numero = await perguntar(t('ent_codigo'));
-if (numero === undefined) return false;
-if (!/^\d{6}$/.test(numero)) continue;
-const f = rodar('conta.mjs', argumentos(c.proximo).map((a) => (a === '<codigo>' ? numero : a)));
-if (emailEmUso(f)) return (await usarCadastro(digitado)) ? 'outro' : false;
-relatar(f);
-if (f.code === 0) return true;
-}
-}
-return false;
-}
+import { abrir, caixa, encerrar, escolher, escrever, esperar, fraco, laranja, negrito, semCodigo, verde } from './tela.mjs';
+import { cadastrarEmail, erro, mostrar, relatar, rodar, script, t } from './terminal.mjs';
 async function mostrarPix(frase, codigo) {
 const qr = noTerminal(codigo);
 const precisa = qr.length + 9;
@@ -122,13 +65,14 @@ r.linhas.filter((l) => l !== texto('teste_configurado')).forEach(mostrar);
 telaFinal(ATALHO, sugestoes);
 return 0;
 }
-async function assinar(planos) {
+async function assinar(planos, comEmail) {
 const i = await escolher(t('ent_qual_plano'), planos.map((p) => semCodigo(p.frase)), t('ent_setas'));
 if (i === undefined) return 1;
-const j = rodar('jeito.mjs', [planos[i].id, '1']);
-if (j.code !== 0) { relatar(j); return 1; }
 const f = await escolher(t('ent_como_pagar'), [t('ent_op_pix'), t('ent_op_cartao')], t('ent_setas'));
 if (f === undefined) return 1;
+if (comEmail && !lerEstado().chave && !(await cadastrarEmail(undefined, planos[i].id))) return 1;
+const j = rodar('jeito.mjs', [planos[i].id, '1']);
+if (j.code !== 0) { relatar(j); return 1; }
 const forma = f === 0 ? 'pix' : 'cartao';
 let p;
 for (let vez = 0; ; vez++) {
@@ -164,7 +108,7 @@ if (estado.chave) {
 const p = await chamar('GET', '/v1/pedidos', { chave: estado.chave });
 if (p.status === 200 && p.corpo && (p.corpo.frases ?? []).length > 0) { relatar(rodar('status.mjs')); return 0; }
 }
-const [r, tt] = await Promise.all([chamar('GET', '/v1/planos'), chamar('GET', '/teste/v1/entrada')]);
+const [r, tt, ce] = await Promise.all([chamar('GET', '/v1/planos'), chamar('GET', '/teste/v1/entrada'), chamar('GET', '/conta/v1/entrada')]);
 if (r.status !== 200 || !r.corpo) { erro(fraseDaFalha(r)); return 1; }
 caixa([semCodigo(r.corpo.frases.produto)]);
 const teste = tt.status === 200 && tt.corpo && tt.corpo.ligado === true && !estado.teste && !estado.pedidoId ? tt.corpo : null;
@@ -175,7 +119,7 @@ const e = await escolher(t('ent_o_que'), [t('ent_op_assinar'), t('ent_op_testar'
 if (e === undefined) return 1;
 if (e === 1) { const t = testar(Array.isArray(teste.sugestoes) ? teste.sugestoes.slice(0, 3) : []); if (t !== undefined) return t; }
 }
-return assinar(r.corpo.planos);
+return assinar(r.corpo.planos, ce.status === 200 && ce.corpo?.ligado === true);
 }
 process.exitCode = await principal();
 encerrar();

@@ -23,6 +23,7 @@
   "ent_pagamento": "Como prefere pagar? Digite pix ou cartao. (E-406)",
   "ent_email": "Digite o seu e-mail. (E-407)",
   "ent_codigo": "Digite o código de 6 números que chegou no seu e-mail. (E-408)",
+  "conta_pedir_email": "Para continuar, informe o seu e-mail. Vamos mandar um código de 6 números para confirmar. (E-321)",
   "ent_o_que": "O que você quer fazer? (E-409)",
   "ent_op_assinar": "Assinar um plano (E-410)",
   "ent_op_testar": "Testar grátis antes (E-411)",
