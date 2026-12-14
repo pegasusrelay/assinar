@@ -46,7 +46,7 @@ if (obj.statusLine === undefined && existsSync(BARRA)) novo.statusLine = { type:
 const saida = JSON.stringify(novo, null, 2) + '\n';
 gravarAtomico(alvo, saida, existia ? statSync(alvo).mode & 0o777 : 0o600);
 gravarEstado({ ...estado, configHash: hashDe(saida), desfeito: undefined });
-imprimir(texto('c_configurado_substituir'));
+imprimir(texto(process.env.CLAUDE_CODE_ENTRYPOINT === 'claude-desktop' ? 'cl_substituir_app' : 'c_configurado_substituir'));
 return 0;
 }
 const q = (t) => `'${String(t).replace(/'/g, `'\\''`)}'`;
