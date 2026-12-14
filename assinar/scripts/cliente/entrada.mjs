@@ -23,6 +23,22 @@ if (r.linhas.length) erro(r.linhas.at(-1));
 }
 const argumentos = (proximo) => [...proximo.matchAll(/"([^"]*)"|(\S+)/g)].map((m) => m[1] ?? m[2]);
 const ehEmail = (r) => /^[^\s@"]+@[^\s@"]+\.[^\s@"]+$/.test(r ?? '');
+const emailEmUso = (r) => r.code !== 0 && /\(E-319\)$/.test(r.linhas.at(-1) ?? '');
+async function usarCadastro(email) {
+const c = rodar('conta.mjs', ['codigo', '--email', email, '--outro']);
+relatar(c);
+if (c.code !== 0 || !c.proximo) return false;
+const antes = lerEstado().chave;
+for (let tentativa = 0; tentativa < 3; tentativa++) {
+const numero = await perguntar(t('ent_codigo'));
+if (numero === undefined) return false;
+if (!/^\d{6}$/.test(numero)) continue;
+const f = rodar('conta.mjs', argumentos(c.proximo).map((a) => (a === '<codigo>' ? numero : a)));
+f.linhas.forEach(mostrar);
+if (f.code === 0 || lerEstado().chave !== antes) return true;
+}
+return false;
+}
 async function cadastrarEmail(proximo) {
 let pedido = proximo, anterior;
 for (let vez = 0; vez < 5; vez++) {
@@ -40,6 +56,7 @@ const numero = await perguntar(t('ent_codigo'));
 if (numero === undefined) return false;
 if (!/^\d{6}$/.test(numero)) continue;
 const f = rodar('conta.mjs', argumentos(c.proximo).map((a) => (a === '<codigo>' ? numero : a)));
+if (emailEmUso(f)) return (await usarCadastro(digitado)) ? 'outro' : false;
 relatar(f);
 if (f.code === 0) return true;
 }
@@ -118,7 +135,12 @@ for (let vez = 0; ; vez++) {
 p = rodar('pagar.mjs', [forma]);
 if (p.proximo && p.proximo.startsWith('conta codigo') && vez < 2) {
 p.linhas.forEach(mostrar);
-if (!(await cadastrarEmail(p.proximo))) return 1;
+const cadastro = await cadastrarEmail(p.proximo);
+if (!cadastro) return 1;
+if (cadastro === 'outro') {
+const j2 = rodar('jeito.mjs', [planos[i].id, '1']);
+if (j2.code !== 0) { relatar(j2); return 1; }
+}
 continue;
 }
 if (p.code !== 0) { relatar(p); return 1; }
