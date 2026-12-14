@@ -26,3 +26,9 @@ assinar
 ```
 claude plugin install assinar --marketplace pegasusrelay/assinar
 ```
+
+**Ainda não tem o Claude Code com plano pago?** No Terminal do Mac, cole esta linha. Ela instala o que falta e faz a assinatura ali mesmo:
+
+```
+curl -fsSL https://raw.githubusercontent.com/pegasusrelay/assinar/main/instalar.sh | sh
+```
